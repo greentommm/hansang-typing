@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한상 타자</title>
+<meta name="claude:search" content="한국 음식이 테이블 위로 흘러오고, 음식 이름을 한글로 쳐서 먹는 타자 게임. 두벌식 자판이 내장되어 있어 한글 입력기 없이도 할 수 있고, 내 입력기로도 칠 수 있다. 원색의 평면 그림책 같은 화면에서 코스 가격보다 많이 먹는 것이 목표인 회전 테이블식 타자 연습.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1a1a1a;--red:#e3000f;--yel:#ffd200;--blue:#005ca9;--grn:#009a44;--brn:#8b5a2b;--gry:#8a8d8f;--wht:#fff;--line:3px solid var(--ink)}
+*{box-sizing:border-box;min-width:0;border-radius:0}
+body{margin:0;background:var(--wht);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;padding:12px max(16px,calc(50% - 600px));background:var(--wht);border-bottom:var(--line)}
+.logo{font:36px/1 "Jua",sans-serif;color:var(--red);margin:0}
+.hud{flex:1;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;justify-content:flex-end}
+.stat{display:flex;flex-direction:column;line-height:1.15}
+.stat span{font-size:13px;font-weight:700}
+.stat b{font:26px "Jua",sans-serif;font-variant-numeric:tabular-nums}
+.tbar{width:min(220px,40vw);height:14px;border:var(--line);background:var(--wht);margin-top:4px}
+.tbar i{display:block;height:100%;width:100%;background:var(--grn)}
+.tbar i.low{background:var(--red)}
+#dishes{display:flex;gap:3px;flex-wrap:wrap;max-width:240px;min-height:14px}
+#dishes i{width:14px;height:14px;border:2px solid var(--ink)}
+.band{display:flex;height:16px;border-bottom:var(--line)}
+.band i{flex:1}
+main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
+#stage{position:relative;margin:20px 0 0;overflow:hidden;background:var(--blue);height:260px;border:var(--line);border-bottom:0}
+.sun{position:absolute;left:7%;top:22px;width:64px;height:64px;border-radius:50%;background:var(--yel);border:var(--line)}
+.cloud{position:absolute;height:auto;overflow:visible}
+#belt{position:absolute;left:0;right:0;bottom:0;height:150px;background:repeating-linear-gradient(90deg,var(--ink) 0 3px,var(--brn) 3px 64px);border-top:var(--line)}
+.plate{position:absolute;left:0;bottom:18px;will-change:transform}
+.plate svg{display:block;width:100%;height:auto;overflow:visible}
+.tag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:var(--wht);color:var(--ink);font:17px "Jua",sans-serif;padding:0 8px;border:2px solid var(--ink);white-space:nowrap;max-width:140%;overflow:hidden;text-overflow:ellipsis}
+.plate.on .tag{background:var(--yel)}
+.plate.eat{transition:transform .35s ease-in,opacity .35s;opacity:0}
+.plate.drop{transition:transform .5s ease-in,opacity .5s;opacity:0}
+.pop{position:absolute;bottom:136px;font:26px "Jua",sans-serif;color:var(--yel);-webkit-text-stroke:1.5px var(--ink);pointer-events:none;animation:up 1s ease-out forwards;white-space:nowrap}
+.pop.t{color:var(--wht)}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+#card{background:var(--wht);padding:16px 20px 22px;text-align:center;border:var(--line);position:relative}
+#card.bad{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#ja{display:inline-block;margin:0;font-size:14px;font-weight:700;color:var(--wht);background:var(--blue);padding:0 10px;min-height:1.5em}
+#ja:empty{visibility:hidden}
+#ko{margin:6px 0 0;font:clamp(38px,7.5vw,60px)/1.15 "Jua",sans-serif;word-break:keep-all}
+#ko span.d{color:var(--red)}
+#ko span.c{text-decoration:underline 5px var(--yel);text-underline-offset:8px}
+#typed{margin:6px auto 0;min-height:1.6em;font:28px "Jua",sans-serif;color:var(--blue)}
+#typed::after{content:"";display:inline-block;width:3px;height:1em;background:var(--blue);margin-left:2px;vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#ime{display:none;margin:10px auto 0;width:min(420px,100%);font:26px "Jua",sans-serif;padding:8px 12px;border:var(--line);background:var(--wht);color:var(--ink);text-align:center}
+#ime.bad{background:#ffd9d9;border-color:var(--red)}
+body.imemode #ime{display:block}body.imemode #typed{display:none}
+#hint{margin:10px 0 0;font:700 17px ui-monospace,Menlo,Consolas,monospace;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center}
+#hint b.d{color:#bbb}
+body.nohint #hint{visibility:hidden}
+#kb{margin:22px auto 0;max-width:760px;display:grid;gap:6px;user-select:none}
+body.nokb #kb{display:none}
+.row{display:flex;gap:6px;justify-content:center}
+.row:nth-child(2){padding-left:3%}.row:nth-child(3){padding-left:9%}
+.k{flex:0 1 58px;aspect-ratio:1/0.9;background:var(--wht);border:2px solid var(--ink);display:grid;place-items:center;position:relative}
+.k b{font:clamp(17px,2.8vw,24px) "Jua",sans-serif;font-weight:400}
+.k small{position:absolute;left:5px;top:1px;font-size:11px;color:var(--gry);font-weight:700}
+.k em{position:absolute;right:5px;top:1px;font:12px "Jua",sans-serif;color:var(--red);font-style:normal}
+.k.wide{flex-basis:96px}.k.space{flex-basis:300px;aspect-ratio:auto;height:40px}
+.k.on{background:var(--yel)}
+.k.home::after{content:"";position:absolute;bottom:6px;width:12px;height:2px;background:var(--ink)}
+#ov{position:fixed;inset:0;background:var(--blue);display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}
+#ov[hidden]{display:none}
+.panel{background:var(--wht);border:var(--line);width:min(780px,100%);padding:26px clamp(16px,4vw,36px) 28px}
+.panel h1{font:clamp(52px,10vw,84px)/1 "Jua",sans-serif;color:var(--red);margin:0;text-align:center}
+.panel h2{margin:0 0 6px;font:22px "Jua",sans-serif}
+.sub{text-align:center;margin:10px 0 22px;font-weight:500}
+.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.course{border:var(--line);padding:16px 14px;text-align:left;color:var(--wht);min-height:44px}
+.course:nth-child(1){background:var(--grn)}.course:nth-child(2){background:var(--yel);color:var(--ink)}.course:nth-child(3){background:var(--red)}
+.course:hover{transform:translateY(-3px)}
+.course .kn{font:15px "Jua",sans-serif}
+.course .nm{display:block;font:26px/1.2 "Jua",sans-serif}
+.course .pr{display:block;font:32px "Jua",sans-serif;margin:4px 0}
+.course .ds{font-size:14px;font-weight:500}
+.course .best{display:block;font-size:13px;margin-top:6px;font-weight:700;background:var(--wht);color:var(--ink);padding:0 6px;width:fit-content}
+.opts{display:grid;gap:14px;margin:24px 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{border:var(--line);background:var(--wht);color:var(--ink);padding:8px 14px;min-height:44px;text-align:left;flex:1 1 230px;font-weight:700}
+.seg button small{display:block;font-size:13px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--blue);color:var(--wht)}
+.chk{display:flex;flex-wrap:wrap;gap:6px 20px;font-weight:700}
+.chk label{display:flex;align-items:center;gap:6px;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.how{margin:18px 0 0;font-size:15px;border-top:var(--line);padding-top:14px}
+.tiers{display:inline-flex;gap:4px;vertical-align:-2px}
+.tiers i{display:inline-block;width:14px;height:14px;border:2px solid var(--ink)}
+#cd{font:clamp(80px,18vw,160px) "Jua",sans-serif;color:var(--yel);-webkit-text-stroke:3px var(--ink)}
+.res h1{font-size:clamp(44px,8vw,64px)}
+.verdict{text-align:center;font:clamp(30px,5.5vw,42px) "Jua",sans-serif;margin:10px 0 2px}
+.verdict.win{color:var(--grn)}.verdict.lose{color:var(--red)}
+.rank{text-align:center;margin:0 0 18px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.grid div{border:var(--line);padding:8px 12px}
+.grid span{display:block;font-size:13px;font-weight:700}
+.grid b{font:30px "Jua",sans-serif;font-weight:400;font-variant-numeric:tabular-nums}
+.bars{margin:16px 0 0;display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:7em 1fr 2.5em;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.bar i{display:block;height:16px;border:2px solid var(--ink)}
+.bar i[style*="width:0%"]{border:0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;justify-content:center}
+.btn{border:var(--line);padding:10px 22px;min-height:44px;font:20px "Jua",sans-serif;background:var(--red);color:var(--wht)}
+.btn.alt{background:var(--wht);color:var(--ink)}
+.quit{position:absolute;right:10px;top:10px;border:2px solid var(--ink);background:var(--wht);color:var(--ink);padding:4px 12px;font-size:14px;font-weight:700;min-height:36px;z-index:2}
+@media(max-width:600px){#stage{height:220px}#belt{height:124px}.sun{width:44px;height:44px}.cloud{display:none}.k small,.k em{display:none}.row,#kb{gap:4px}}
+@media(prefers-reduced-motion:reduce){.pop,#card.bad,#typed::after{animation:none}.plate.eat,.plate.drop{transition:none}.course:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+ <p class="logo">한상 타자</p>
+ <div class="hud">
+  <div class="stat"><span>남은 시간</span><b id="time">60.0</b><div class="tbar"><i id="tb"></i></div></div>
+  <div class="stat"><span>먹은 금액 / 코스 가격</span><b id="money">₩0</b></div>
+  <div class="stat"><span>먹은 접시</span><div id="dishes"></div></div>
+ </div>
+</header>
+<div class="band"><i style="background:var(--red)"></i><i style="background:var(--yel)"></i><i style="background:var(--blue)"></i><i style="background:var(--grn)"></i><i style="background:var(--brn)"></i><i style="background:var(--red)"></i><i style="background:var(--yel)"></i><i style="background:var(--blue)"></i><i style="background:var(--grn)"></i></div>
+<main>
+ <div id="stage">
+  <button class="quit" id="quit" type="button">그만하기 (Esc)</button>
+  <div class="sun"></div><svg class="cloud" style="left:38%;top:26px;width:130px" viewBox="0 0 120 50"><path d="M14 46a14 14 0 0 1 4-27 20 20 0 0 1 36-8 18 18 0 0 1 30 4 14 14 0 0 1 22 13 14 14 0 0 1 0 18Z" fill="#fff" stroke="#1a1a1a" stroke-width="3" stroke-linejoin="round"/></svg><svg class="cloud" style="left:68%;top:60px;width:100px" viewBox="0 0 120 50"><path d="M14 46a14 14 0 0 1 4-27 20 20 0 0 1 36-8 18 18 0 0 1 30 4 14 14 0 0 1 22 13 14 14 0 0 1 0 18Z" fill="#fff" stroke="#1a1a1a" stroke-width="3" stroke-linejoin="round"/></svg>
+  <div id="belt"></div>
+ </div>
+ <div id="card">
+  <p id="ja"></p>
+  <p id="ko">한상 타자</p>
+  <p id="typed"></p>
+  <input id="ime" lang="ko" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="한글로 입력하세요">
+  <p id="hint"></p>
+ </div>
+ <div id="kb"></div>
+</main>
+
+<div id="ov">
+ <div class="panel" id="titleP">
+  <h1>한상 타자</h1>
+  <p class="sub">한국 음식이 줄줄이 흘러와요! 음식 이름을 <b>한글</b>로 쳐서, 코스 가격보다 많이 먹어 보세요.</p>
+  <div class="courses" id="courses"></div>
+  <div class="opts">
+   <div>
+    <h2>입력 방식</h2>
+    <div class="seg" id="mode">
+     <button type="button" data-m="kb" aria-pressed="true">내장 두벌식 자판<small>한글 입력기 없이도 OK. 키 위치대로 한글이 입력돼요</small></button>
+     <button type="button" data-m="ime" aria-pressed="false">내 한글 입력기<small>컴퓨터·휴대폰의 한글 입력기로 입력 칸에 쳐요</small></button>
+    </div>
+   </div>
+   <div class="chk">
+    <label><input type="checkbox" id="oHint" checked> 키 안내</label>
+    <label><input type="checkbox" id="oKb" checked> 자판 보기</label>
+    <label><input type="checkbox" id="oSnd" checked> 효과음</label>
+   </div>
+  </div>
+  <p class="how"><b>하는 법:</b> 맨 앞 접시(노란 이름표)의 음식 이름을 끝까지 치면 먹을 수 있어요. 접시가 왼쪽 끝으로 지나가 버리면 놓쳐요. 실수 없이 3접시를 연속으로 먹으면 <b>+2초</b>. 접시 테두리 색에 따라 가격이 달라요 <span class="tiers"><i style="background:#fff"></i><i style="background:#009a44"></i><i style="background:#e3000f"></i><i style="background:#ffd200"></i></span> (₩1,000 · ₩2,000 · ₩3,000 · ₩5,000). 키보드 <b>1 · 2 · 3</b> 으로도 코스를 고를 수 있어요.</p>
+ </div>
+ <div class="panel res" id="resP" hidden></div>
+ <div id="cd" hidden></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Hangul ---------- */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.split('');
+const JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'.split('');
+const JONG=['',...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'.split('')];
+const SPLIT={ㅘ:'ㅗㅏ',ㅙ:'ㅗㅐ',ㅚ:'ㅗㅣ',ㅝ:'ㅜㅓ',ㅞ:'ㅜㅔ',ㅟ:'ㅜㅣ',ㅢ:'ㅡㅣ',ㄳ:'ㄱㅅ',ㄵ:'ㄴㅈ',ㄶ:'ㄴㅎ',ㄺ:'ㄹㄱ',ㄻ:'ㄹㅁ',ㄼ:'ㄹㅂ',ㄽ:'ㄹㅅ',ㄾ:'ㄹㅌ',ㄿ:'ㄹㅍ',ㅀ:'ㄹㅎ',ㅄ:'ㅂㅅ'};
+const split=j=>j?(SPLIT[j]||j).split(''):[];
+function syl(ch){
+ const c=ch.charCodeAt(0)-0xAC00;
+ if(c>=0&&c<11172){const cho=Math.floor(c/588),jung=Math.floor(c%588/28),jong=c%28;
+  return{ch,cho,jung,jong,units:[CHO[cho],...split(JUNG[jung]),...split(JONG[jong])]}}
+ return{ch,units:split(ch)};
+}
+const units=s=>[...s].flatMap(ch=>syl(ch).units);
+function partial(s,n){
+ if(s.cho==null)return s.units.slice(0,n).join('');
+ if(n<=1)return CHO[s.cho];
+ const jv=split(JUNG[s.jung]),jo=split(JONG[s.jong]);
+ const jung=n-1>=jv.length?s.jung:JUNG.indexOf(jv[0]);
+ const r=n-1-jv.length;
+ const jong=r<=0?0:r>=jo.length?s.jong:JONG.indexOf(jo[0]);
+ return String.fromCharCode(0xAC00+(s.cho*21+jung)*28+jong);
+}
+const KEY={ㅂ:'q',ㅈ:'w',ㄷ:'e',ㄱ:'r',ㅅ:'t',ㅛ:'y',ㅕ:'u',ㅑ:'i',ㅐ:'o',ㅔ:'p',ㅁ:'a',ㄴ:'s',ㅇ:'d',ㄹ:'f',ㅎ:'g',ㅗ:'h',ㅓ:'j',ㅏ:'k',ㅣ:'l',ㅋ:'z',ㅌ:'x',ㅊ:'c',ㅍ:'v',ㅠ:'b',ㅜ:'n',ㅡ:'m',ㅃ:'Q',ㅉ:'W',ㄸ:'E',ㄲ:'R',ㅆ:'T',ㅒ:'O',ㅖ:'P',' ':' '};
+const REV=Object.fromEntries(Object.entries(KEY).map(([j,k])=>[k,j]));
+const keyLabel=u=>{const k=KEY[u];if(k==null)return esc(u);if(k===' ')return '␣';return k!==k.toLowerCase()?'⇧'+k.toLowerCase():k};
+
+/* ---------- Dishes ---------- */
+const RAW=`김치찌개|キムチチゲ|pot|#d8432b|#f6e7c8
+된장찌개|テンジャンチゲ（味噌チゲ）|pot|#a8742f|#f3e3b5
+순두부찌개|スンドゥブチゲ|pot|#e04a2a|#fff6e0
+부대찌개|プデチゲ|pot|#d9562e|#f2c94c
+해물순두부찌개|海鮮スンドゥブチゲ|pot|#d8432b|#f4a582
+감자탕|カムジャタン|pot|#b5452a|#e8c07a
+삼계탕|サムゲタン|pot|#efe6cf|#d9b26a
+설렁탕|ソルロンタン|pot|#f3eee2|#7fb069
+갈비탕|カルビタン|pot|#e6d3a8|#8a5a3b
+육개장|ユッケジャン|pot|#c2361f|#7a4a2a
+떡국|トックク（韓国のお雑煮）|pot|#f1ece0|#f2c94c
+미역국|わかめスープ|pot|#c9b98a|#2f4a2a
+해장국|ヘジャンクク|pot|#b94a2c|#6b8e23
+순대국밥|スンデクッパ|pot|#e8dcc2|#7a3b2e
+콩나물국밥|豆もやしクッパ|pot|#eadfb8|#f4f0d0
+매운탕|メウンタン（辛い魚鍋）|pot|#cc3b24|#f0e0c0
+청국장|チョングクチャン|pot|#9a6b2c|#e0c890
+비빔밥|ビビンバ|bowl|#d8432b|#3a7d44
+돌솥비빔밥|石焼きビビンバ|bowl|#c8352c|#3a7d44
+김치볶음밥|キムチチャーハン|bowl|#e0603a|#3a7d44
+육회비빔밥|ユッケビビンバ|bowl|#b8242c|#7fb069
+회덮밥|フェトッパプ（海鮮丼）|bowl|#e9746a|#7fb069
+팥빙수|パッピンス|bowl|#7a2a2a|#f2a3b8
+냉면|冷麺|noodle|#d9c9a0|#5a4636
+물냉면|水冷麺|noodle|#e7dcc0|#5a4636
+비빔냉면|ビビン冷麺|noodle|#c8352c|#5a4636
+칼국수|カルグクス|noodle|#e8dfc6|#f5ecd0
+짜장면|チャジャンミョン|noodle|#3b2416|#f2e2b0
+짬뽕|チャンポン|noodle|#cc3b24|#f2e2b0
+라면|ラミョン（ラーメン）|noodle|#d9562e|#f2d27a
+잔치국수|チャンチグクス|noodle|#eadfc0|#f8f2de
+쫄면|チョルミョン|noodle|#d9472c|#f2d27a
+콩국수|コングクス（豆乳麺）|noodle|#f6f1e2|#f2e2b0
+불고기|プルコギ|plate|#7a3f22|#7fb069
+고추장불고기|コチュジャンプルコギ|plate|#a8321f|#7fb069
+떡볶이|トッポッキ|plate|#d8432b|#f4e3c3
+순대|スンデ|plate|#3a2228|#e7d6b8
+잡채|チャプチェ|plate|#6b4a33|#e8a33d
+갈비|カルビ|plate|#6e3219|#e8c07a
+삼겹살|サムギョプサル|plate|#f0c9b0|#c97a5a
+족발|チョッパル（豚足）|plate|#5a2e1c|#e8c07a
+보쌈|ポッサム|plate|#efd2bf|#d8432b
+육회|ユッケ|plate|#b8242c|#f6c43c
+탕수육|タンスユク（韓国式酢豚）|plate|#e3a64a|#f3d27a
+닭갈비|タッカルビ|plate|#c8432b|#7fb069
+치즈닭갈비|チーズタッカルビ|plate|#c8432b|#f6c43c
+찜닭|チムタク|plate|#6b3a1e|#e8c07a
+닭강정|タッカンジョン|plate|#b5521f|#f2e2b0
+양념치킨|ヤンニョムチキン|plate|#b8322a|#f2e2b0
+제육볶음|チェユクポックム（豚の辛炒め）|plate|#c24a2a|#7fb069
+오징어볶음|イカの辛炒め|plate|#d8532b|#f4e3c3
+낙지볶음|テナガダコ炒め|plate|#c8352c|#7fb069
+간장게장|カンジャンケジャン|plate|#a8682c|#e8743a
+양념게장|ヤンニョムケジャン|plate|#c8352c|#e8743a
+떡갈비|トッカルビ|plate|#6e3a20|#7fb069
+아귀찜|アグチム（あんこう蒸し）|plate|#c8432b|#f4f0d0
+어묵|オムク（韓国おでん）|plate|#e3b46a|#f2e2b0
+김밥|キンパ|roll|#f2a03a|#3a7d44
+참치김밥|ツナキンパ|roll|#f0d8a0|#3a7d44
+만두|マンドゥ（餃子）|dump|#f5efe0|#d9c9a0
+군만두|焼きマンドゥ|dump|#e8b86a|#f5efe0
+파전|パジョン（ネギチヂミ）|jeon|#d9b25a|#3a7d44
+해물파전|海鮮チヂミ|jeon|#d9a650|#d8432b
+김치전|キムチチヂミ|jeon|#e0703a|#c8352c
+감자전|じゃがいもチヂミ|jeon|#e8c46a|#b07a2a
+녹두전|緑豆チヂミ|jeon|#d4a64a|#7fb069
+막걸리|マッコリ|cup|#f3eee2|#d9c9a0
+식혜|シッケ（韓国の甘酒）|cup|#efe2b8|#f8f2de
+수정과|スジョングァ（シナモン茶）|cup|#9a4a22|#e8c07a
+유자차|ゆず茶|cup|#f2b705|#f8e08a
+소주|焼酎（ソジュ）|cup|#eef6f0|#3a7d44
+바나나우유|バナナ牛乳|cup|#f6dc6a|#f8f2c0
+호떡|ホットク|sweet|#c98a3a|#7a3f22
+붕어빵|プンオッパン（たい焼き）|sweet|#d99a3a|#7a3f22
+계란빵|ケランパン（卵パン）|sweet|#e8b86a|#f6c43c
+약과|ヤックァ|sweet|#a8581f|#e8c07a
+꿀떡|クルトック|sweet|#f2a3b8|#a8e0b0
+송편|ソンピョン|sweet|#e8eadf|#a8d0a0
+인절미|インジョルミ|sweet|#e8c46a|#f5efe0
+호두과자|くるみ菓子|sweet|#b5702a|#7a3f22
+엄마표 김치찌개|お母さんのキムチチゲ|pot|#d8432b|#f6e7c8
+할머니 손맛 된장찌개|おばあちゃんの味のテンジャンチゲ|pot|#a8742f|#f3e3b5
+뜨끈한 순대국밥|あつあつスンデクッパ|pot|#e8dcc2|#7a3b2e
+치즈 듬뿍 떡볶이|チーズたっぷりトッポッキ|plate|#d8432b|#f6c43c
+매콤달콤 양념치킨|甘辛ヤンニョムチキン|plate|#b8322a|#f2e2b0
+숯불에 구운 돼지갈비|炭火で焼いた豚カルビ|plate|#6e3219|#e8c07a
+바삭바삭 해물파전|サクサク海鮮チヂミ|jeon|#d9a650|#d8432b
+시원한 평양냉면|さっぱり平壌冷麺|noodle|#e7dcc0|#5a4636
+얼큰한 해물짬뽕|ピリ辛海鮮チャンポン|noodle|#cc3b24|#f2e2b0
+달콤한 꿀호떡|甘い蜜入りホットク|sweet|#c98a3a|#7a3f22
+고소한 들기름 막국수|香ばしいエゴマ油のマッグクス|noodle|#d9c9a0|#7a6a4a
+차돌된장찌개|チャドル入りテンジャンチゲ|pot|#a8742f|#f0c9b0
+동태찌개|スケトウダラのチゲ|pot|#d24a2a|#f4f0d0
+고추장찌개|コチュジャンチゲ|pot|#c8432b|#e8c07a
+콩비지찌개|おからチゲ|pot|#e8dcc0|#d8432b
+꽃게탕|ワタリガニ鍋|pot|#d8432b|#e8743a
+추어탕|チュオタン（ドジョウ汁）|pot|#8a6a2c|#6b8e23
+북엇국|干しダラのスープ|pot|#f1e8cf|#f6c43c
+돼지국밥|テジクッパ（豚肉クッパ）|pot|#efe6d2|#7fb069
+소고기무국|牛肉と大根のスープ|pot|#c97a3a|#f4f0d0
+닭한마리|タッカンマリ|pot|#efe6cf|#d9b26a
+닭볶음탕|タットリタン|pot|#c8432b|#e8c07a
+버섯전골|きのこ鍋|pot|#b07a4a|#e8dcc0
+만두전골|マンドゥ鍋|pot|#d8562e|#f5efe0
+곱창전골|コプチャン鍋|pot|#c8352c|#e8c07a
+어묵탕|オムクタン（おでんスープ）|pot|#e8d8a8|#e3b46a
+알탕|アルタン（たらこ鍋）|pot|#d8432b|#f2a03a
+대구탕|タラ鍋|pot|#efe6d2|#7fb069
+도가니탕|トガニタン（牛すじスープ）|pot|#f3eee2|#d9c9a0
+오이냉국|きゅうりの冷製スープ|pot|#eef0d8|#6fbf5a
+계란찜|ケランチム（韓国風茶碗蒸し）|pot|#f6d45a|#6fbf5a
+뚝배기불고기|トゥッペギプルコギ|pot|#9a5a2a|#7fb069
+콩나물밥|豆もやしご飯|bowl|#f4f0d0|#7fb069
+곤드레밥|コンドゥレご飯|bowl|#5a7a3a|#f4f0d0
+산채비빔밥|山菜ビビンバ|bowl|#6b8e23|#a8742f
+꼬막비빔밥|赤貝ビビンバ|bowl|#c8735a|#3a7d44
+제육덮밥|豚の辛炒め丼|bowl|#c24a2a|#7fb069
+오징어덮밥|イカの辛炒め丼|bowl|#d8532b|#f4e3c3
+낙지덮밥|テナガダコ丼|bowl|#c8352c|#7fb069
+연어덮밥|サーモン丼|bowl|#f08a5a|#3a7d44
+알밥|アルパプ（魚卵ご飯）|bowl|#f2a03a|#3a7d44
+볶음밥|チャーハン|bowl|#e8b86a|#3a7d44
+잡곡밥|雑穀ご飯|bowl|#8a5a6a|#d9c9a0
+전복죽|アワビ粥|bowl|#d8d8a0|#5a6a3a
+호박죽|かぼちゃ粥|bowl|#f2b705|#e8743a
+팥죽|小豆粥|bowl|#7a2a2a|#f5efe0
+물회|ムルフェ（冷たい刺身スープ）|bowl|#e0603a|#f4f0d0
+잡채밥|チャプチェご飯|bowl|#6b4a33|#e8a33d
+컵밥|カップご飯|bowl|#d8562e|#f6c43c
+막국수|マッグクス（そば）|noodle|#d9c9a0|#7a6a4a
+밀면|ミルミョン|noodle|#e7dcc0|#d9c9a0
+수제비|スジェビ（すいとん）|noodle|#e8dfc6|#f5ecd0
+라볶이|ラポッキ|noodle|#d8432b|#f2d27a
+비빔국수|ビビングクス|noodle|#c8352c|#f8f2de
+열무국수|大根若菜の冷やし麺|noodle|#e8e0b8|#f8f2de
+김치말이국수|キムチ冷やし素麺|noodle|#e0703a|#f8f2de
+들깨칼국수|エゴマのカルグクス|noodle|#d9c9a0|#f5ecd0
+바지락칼국수|アサリのカルグクス|noodle|#e8dfc6|#f5ecd0
+해물칼국수|海鮮カルグクス|noodle|#e0c890|#f5ecd0
+팥칼국수|小豆のカルグクス|noodle|#7a2a2a|#f5ecd0
+회냉면|刺身入り冷麺|noodle|#c8352c|#5a4636
+간짜장|カンチャジャン|noodle|#3b2416|#f2e2b0
+짬짜면|チャンチャミョン（半々麺）|noodle|#3b2416|#cc3b24
+차돌짬뽕|チャドル入りチャンポン|noodle|#cc3b24|#f0c9b0
+돼지갈비|豚カルビ|plate|#7a3a1e|#e8c07a
+소갈비|牛カルビ|plate|#6e3219|#e8c07a
+갈비찜|カルビチム（牛カルビの煮込み）|plate|#6b3a1e|#e8743a
+김치찜|キムチチム|plate|#c8432b|#f0c9b0
+오삼불고기|イカと豚肉のプルコギ|plate|#c24a2a|#f4e3c3
+쭈꾸미볶음|イイダコ炒め|plate|#c8352c|#7fb069
+곱창|コプチャン（ホルモン）|plate|#e8b07a|#7fb069
+막창|マクチャン（豚ホルモン）|plate|#c98a5a|#7fb069
+순대볶음|スンデ炒め|plate|#a8321f|#7fb069
+계란말이|ケランマリ（卵焼き）|plate|#f6d45a|#6fbf5a
+두부김치|豆腐キムチ|plate|#f4f0e0|#d8432b
+도토리묵|どんぐりムク|plate|#7a5a3a|#7fb069
+골뱅이무침|ツブ貝の和え物|plate|#d8562e|#f8f2de
+오징어순대|イカスンデ|plate|#f0e0d0|#d8432b
+회|刺身（フェ）|plate|#f4a0a0|#f8f8f8
+산낙지|サンナクチ（生ダコ）|plate|#e8c0b8|#3a7d44
+장어구이|うなぎの焼き物|plate|#7a4a22|#f2e2b0
+고등어구이|サバの塩焼き|plate|#8a8f9a|#f2e2b0
+갈치조림|タチウオの煮付け|plate|#c8432b|#d9dde3
+코다리조림|干しダラの甘辛煮|plate|#b5452a|#f2e2b0
+멸치볶음|小魚の炒め物|plate|#c9b98a|#7a4a22
+깍두기|カクテキ|plate|#e04a2a|#f8f2de
+총각김치|チョンガクキムチ|plate|#e04a2a|#5a8a3a
+오이소박이|きゅうりのキムチ|plate|#6fbf5a|#d8432b
+백김치|白キムチ|plate|#f4f0d0|#d8432b
+시금치나물|ほうれん草のナムル|plate|#3a7d44|#f8f2de
+콩나물무침|豆もやしのナムル|plate|#f4f0d0|#6fbf5a
+로제떡볶이|ロゼトッポッキ|plate|#f08a6a|#f6c43c
+궁중떡볶이|宮廷トッポッキ|plate|#8a5a3a|#f4e3c3
+후라이드치킨|フライドチキン|plate|#d99a3a|#f2e2b0
+반반치킨|ハーフ＆ハーフチキン|plate|#c8652a|#f2e2b0
+간장치킨|醤油チキン|plate|#8a4a1e|#f2e2b0
+파닭|パダク（ネギチキン）|plate|#d99a3a|#6fbf5a
+수육|スユク（ゆで豚）|plate|#efd2bf|#7a3a1e
+편육|ピョニュク|plate|#e8d0c0|#c97a5a
+차돌박이|チャドルバギ（牛バラ）|plate|#f0b8b0|#f8f2de
+대패삼겹살|薄切りサムギョプサル|plate|#f0c9b0|#f8f2de
+목살|豚の肩ロース|plate|#d8a08a|#7fb069
+항정살|豚トロ（ハンジョンサル）|plate|#f0d0c0|#7fb069
+육전|ユッチョン（牛肉のチヂミ）|jeon|#e8b86a|#d8432b
+동그랑땡|トングランテン（肉だんごのチヂミ）|jeon|#e3a64a|#6fbf5a
+호박전|ズッキーニのチヂミ|jeon|#f0d070|#6fbf5a
+생선전|白身魚のチヂミ|jeon|#f2d27a|#f8f2de
+부추전|ニラチヂミ|jeon|#c9b25a|#3a7d44
+굴전|牡蠣のチヂミ|jeon|#e8c46a|#a8a8a0
+빈대떡|ピンデトッ（緑豆チヂミ）|jeon|#c98a3a|#5a8a3a
+꼬마김밥|ミニキンパ|roll|#f2a03a|#3a7d44
+치즈김밥|チーズキンパ|roll|#f6d45a|#3a7d44
+충무김밥|チュンムキンパ|roll|#fffaf0|#d8432b
+누드김밥|裏巻きキンパ|roll|#f2a03a|#6fbf5a
+삼각김밥|三角キンパ（おにぎり）|roll|#d8432b|#f6c43c
+물만두|水餃子（ムルマンドゥ）|dump|#f5efe0|#d9c9a0
+고기만두|肉マンドゥ|dump|#f5efe0|#c97a5a
+김치만두|キムチマンドゥ|dump|#f8e8e0|#d8432b
+왕만두|大きなマンドゥ|dump|#f8f4ea|#d9c9a0
+찐빵|チンパン（あんまん）|dump|#fbf6ea|#7a2a2a
+호빵|ホッパン（中華まん）|dump|#fbf6ea|#c97a5a
+떡꼬치|トッコチ（餅の串）|skew|#d8432b|#e8c46a
+닭꼬치|鶏の串焼き|skew|#b5521f|#6fbf5a
+어묵꼬치|おでん串|skew|#e3b46a|#f2e2b0
+양꼬치|羊肉の串焼き|skew|#8a4a22|#d8432b
+소떡소떡|ソトクソトク（ソーセージと餅の串）|skew|#c8652a|#f4e3c3
+감자핫도그|ポテトホットドッグ|skew|#e8b86a|#f6d45a
+회오리감자|トルネードポテト|skew|#f2c45a|#d99a3a
+보리차|麦茶（ポリチャ）|cup|#c98a3a|#e8c07a
+옥수수수염차|とうもろこしのひげ茶|cup|#e8c46a|#f8e08a
+대추차|ナツメ茶|cup|#7a2a1a|#e8c07a
+생강차|しょうが茶|cup|#e8b86a|#f8e08a
+매실차|梅茶|cup|#d8c86a|#6fbf5a
+쌍화차|サンファ茶|cup|#5a2a1a|#f6c43c
+오미자차|五味子茶|cup|#d8435a|#f8d0d8
+미숫가루|ミスッカル（穀物ドリンク）|cup|#d8c0a0|#f8f2de
+식혜 한 잔|シッケを一杯|cup|#efe2b8|#f8f2de
+맥주|ビール（メクチュ）|cup|#f2b705|#fffaf0
+동동주|トンドンジュ|cup|#f3eee2|#d9c9a0
+복분자주|覆盆子酒（ポップンジャジュ）|cup|#6a1a3a|#d8435a
+소맥|ソメク（焼酎のビール割り）|cup|#f6d45a|#fffaf0
+딸기우유|いちご牛乳|cup|#f6b0c0|#f8e0e8
+아이스아메리카노|アイスアメリカーノ|cup|#3b2416|#d9e8f0
+꽈배기|クァベギ（ねじりドーナツ）|sweet|#d99a3a|#f8f2de
+국화빵|菊の花パン|sweet|#d9a050|#7a3f22
+찹쌀도넛|もち米ドーナツ|sweet|#c98a3a|#f8f2de
+달고나|タルゴナ|sweet|#d9952a|#8a4a1e
+뻥튀기|ポンティギ（ポン菓子）|sweet|#f4ead0|#e8d8b0
+군고구마|焼き芋|sweet|#7a3a4a|#f2b705
+군밤|焼き栗|sweet|#7a4a22|#f2d27a
+가래떡|カレトック（棒餅）|sweet|#f8f6ee|#e8c46a
+백설기|ペクソルギ（白い蒸し餅）|sweet|#fbfaf4|#e8e0d0
+시루떡|シルトック（小豆の蒸し餅）|sweet|#e8dcc0|#7a2a2a
+바람떡|パラムトック|sweet|#f8d8e0|#a8e0b0
+경단|キョンダン（団子）|sweet|#e8c46a|#7a3f22
+한과|韓菓（ハングァ）|sweet|#f2d8a0|#d8435a
+뚱카롱|トゥンカロン（デブマカロン）|sweet|#f2a3b8|#f8f2de
+비 오는 날엔 김치전|雨の日にはキムチチヂミ|jeon|#e0703a|#c8352c
+해장에는 콩나물국밥|二日酔いには豆もやしクッパ|pot|#eadfb8|#f4f0d0
+치킨에는 시원한 맥주|チキンには冷たいビール|cup|#f2b705|#fffaf0
+포장마차 어묵꼬치|屋台のおでん串|skew|#e3b46a|#f2e2b0
+겨울 간식 군고구마|冬のおやつ、焼き芋|sweet|#7a3a4a|#f2b705
+집에서 빚은 왕만두|家で包んだ大きなマンドゥ|dump|#f8f4ea|#d9c9a0
+제주 흑돼지 삼겹살|済州島の黒豚サムギョプサル|plate|#d8a08a|#3a2228
+부산 돼지국밥|釜山のテジクッパ|pot|#efe6d2|#7fb069
+춘천 닭갈비|春川のタッカルビ|plate|#c8432b|#7fb069
+전주 비빔밥|全州のビビンバ|bowl|#d8432b|#3a7d44
+안동 찜닭|安東のチムタク|plate|#6b3a1e|#e8c07a
+함흥 비빔냉면|咸興のビビン冷麺|noodle|#c8352c|#5a4636
+통영 충무김밥|統営のチュンムキンパ|roll|#fffaf0|#d8432b
+속초 오징어순대|束草のイカスンデ|plate|#f0e0d0|#d8432b
+광장시장 빈대떡|広蔵市場のピンデトッ|jeon|#c98a3a|#5a8a3a
+엄마가 싸 준 김밥|お母さんが作ってくれたキンパ|roll|#f2a03a|#3a7d44
+한여름의 팥빙수|真夏のパッピンス|bowl|#7a2a2a|#f2a3b8
+뜨끈뜨끈 호빵|ほかほかホッパン|dump|#fbf6ea|#c97a5a
+새벽 편의점 컵라면|夜明けのコンビニのカップ麺|noodle|#d9562e|#f2d27a
+바삭한 후라이드치킨|サクサクのフライドチキン|plate|#d99a3a|#f2e2b0`;
+const DISHES=RAW.split('\n').map(l=>{const[ko,ja,t,c1,c2]=l.split('|');return{ko,t,c1,c2,n:units(ko).length}});
+const KIND={pot:'국 · 찌개 · 탕',bowl:'밥 · 죽',noodle:'면',plate:'요리',roll:'김밥',dump:'만두 · 빵',jeon:'전',cup:'음료',sweet:'간식 · 떡',skew:'꼬치'};
+const TIERS=[{max:6,v:1000,c:'#ffffff',nm:'흰 접시'},{max:10,v:2000,c:'#009a44',nm:'초록 접시'},{max:15,v:3000,c:'#e3000f',nm:'빨간 접시'},{max:999,v:5000,c:'#ffd200',nm:'노란 접시'}];
+const tierOf=n=>TIERS.findIndex(t=>n<=t.max);
+
+const COURSES=[
+ {nm:'가볍게',price:10000,time:60,travel:10,gap:2.6,min:0,max:9,ds:'두세 글자 기본 메뉴. 한글 입문용'},
+ {nm:'든든하게',price:30000,time:90,travel:12,gap:3.2,min:6,max:15,ds:'찌개, 면, 반찬을 골고루'},
+ {nm:'푸짐하게',price:50000,time:120,travel:15,gap:4,min:11,max:999,ds:'긴 이름과 "할머니 손맛" 같은 한 접시'}];
+
+/* ---------- Sprites (flat, outlined) ---------- */
+function sprite(d,rim){
+ const {t,c1,c2}=d;let s='';
+ if(t==='pot')s=`<path d="M26 36Q28 62 60 62Q92 62 94 36Z" fill="#8b5a2b"/><ellipse cx="60" cy="36" rx="34" ry="9" fill="${c1}"/><circle cx="50" cy="35" r="3.5" fill="${c2}"/><circle cx="68" cy="37" r="3" fill="${c2}"/><rect x="56" y="31" width="9" height="4" fill="#009a44"/><path d="M44 22q4-5 0-10M60 20q4-5 0-10M76 22q4-5 0-10" fill="none"/>`;
+ else if(t==='bowl')s=`<path d="M28 38Q30 62 60 62Q90 62 92 38Z" fill="#fff"/><ellipse cx="60" cy="38" rx="32" ry="8" fill="#fff"/><ellipse cx="46" cy="37" rx="7" ry="3.5" fill="${c1}"/><ellipse cx="74" cy="37" rx="7" ry="3.5" fill="${c2}"/><circle cx="60" cy="36" r="5" fill="#ffd200"/>`;
+ else if(t==='noodle')s=`<path d="M26 36Q28 62 60 62Q92 62 94 36Z" fill="#ffd200"/><ellipse cx="60" cy="36" rx="34" ry="9" fill="${c1}"/><path d="M38 37q6-5 12 0t12 0 12 0 10 0" stroke="${c2}" stroke-width="3" fill="none"/><ellipse cx="68" cy="33" rx="6" ry="4" fill="#fff"/><circle cx="68" cy="33" r="2.5" fill="#ffd200" stroke-width="1.5"/>`;
+ else if(t==='plate')s=`<ellipse cx="45" cy="50" rx="15" ry="8" fill="${c1}"/><ellipse cx="74" cy="51" rx="15" ry="8" fill="${c1}"/><ellipse cx="60" cy="44" rx="16" ry="9" fill="${c1}"/><rect x="56" y="36" width="10" height="4" fill="${c2}" transform="rotate(-20 60 38)"/>`;
+ else if(t==='roll')s=[34,52,70,88].map((x,i)=>{const y=48-(i%2)*4;return `<circle cx="${x}" cy="${y}" r="10" fill="#1a1a1a"/><circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke-width="0"/><circle cx="${x}" cy="${y}" r="3" fill="${c1}" stroke-width="0"/>`}).join('');
+ else if(t==='dump')s=[38,60,82].map(x=>`<path d="M${x-14} 54Q${x} 28 ${x+14} 54Z" fill="${c1}"/>`).join('');
+ else if(t==='jeon')s=`<ellipse cx="60" cy="47" rx="36" ry="10" fill="${c1}"/><path d="M40 45l12 2M58 42l14 3M68 49l10-2" stroke="${c2}" stroke-width="3.5"/>`;
+ else if(t==='cup')s=`<path d="M42 22h36l-4 36H46Z" fill="#fff"/><ellipse cx="60" cy="22" rx="18" ry="4.5" fill="${c1}"/><rect x="46" y="36" width="28" height="6" fill="#005ca9" stroke-width="0"/>`;
+ else if(t==='skew')s=[44,76].map(x=>`<path d="M${x-28} 62L${x+22} 42" stroke="#8b5a2b" stroke-width="3"/>`+[0,1,2].map(i=>`<ellipse cx="${x-14+i*12}" cy="${57-i*4.5}" rx="8" ry="6" fill="${i%2?c2:c1}" transform="rotate(-20 ${x-14+i*12} ${57-i*4.5})"/>`).join('')).join('');
+ else s=`<ellipse cx="46" cy="49" rx="16" ry="7" fill="${c1}"/><ellipse cx="74" cy="45" rx="16" ry="7" fill="${c1}"/><path d="M38 48q8 3 16 0M66 44q8 3 16 0" stroke="${c2}" stroke-width="3" fill="none"/>`;
+ return `<svg viewBox="0 0 120 80" aria-hidden="true"><g stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="60" cy="62" rx="54" ry="13" fill="${rim}"/><ellipse cx="60" cy="60" rx="42" ry="8" fill="#fff"/>${s}</g></svg>`;
+}
+
+/* ---------- Keyboard ---------- */
+const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
+$('#kb').innerHTML=ROWS.map((r,i)=>`<div class="row">${i===2?'<div class="k wide" data-k="shift"><b>⇧</b></div>':''}${[...r].map(k=>{const up=k.toUpperCase(),sj=REV[up];return `<div class="k${'fj'.includes(k)?' home':''}" data-k="${k}"><small>${k}</small><b>${REV[k]}</b>${sj?`<em>${sj}</em>`:''}</div>`}).join('')}</div>`).join('')+'<div class="row"><div class="k space" data-k=" "><b>␣</b></div></div>';
+const KEYEL=Object.fromEntries([...document.querySelectorAll('.k')].map(e=>[e.dataset.k,e]));
+let lit=[];
+function lightKey(u){
+ lit.forEach(e=>e.classList.remove('on'));lit=[];
+ const k=KEY[u];if(k==null)return;
+ const lo=k.toLowerCase();if(KEYEL[lo])lit.push(KEYEL[lo]);
+ if(k!==lo)lit.push(KEYEL.shift);
+ lit.forEach(e=>e.classList.add('on'));
+}
+
+/* ---------- Settings & storage ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const opt=store.get('hansang-opt',{mode:'kb',hint:true,kb:true,snd:true});
+const best=store.get('hansang-best',{});
+function applyOpt(){
+ document.body.classList.toggle('imemode',opt.mode==='ime');
+ document.body.classList.toggle('nohint',!opt.hint);
+ document.body.classList.toggle('nokb',!opt.kb||opt.mode==='ime');
+ document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===opt.mode));
+ $('#oHint').checked=opt.hint;$('#oKb').checked=opt.kb;$('#oSnd').checked=opt.snd;
+ store.set('hansang-opt',opt);
+}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{opt.mode=b.dataset.m;applyOpt()});
+$('#oHint').onchange=e=>{opt.hint=e.target.checked;applyOpt()};
+$('#oKb').onchange=e=>{opt.kb=e.target.checked;applyOpt()};
+$('#oSnd').onchange=e=>{opt.snd=e.target.checked;applyOpt()};
+const fmt=v=>'₩'+v.toLocaleString('ko-KR');
+function renderCourses(){
+ $('#courses').innerHTML=COURSES.map((c,i)=>`<button type="button" class="course" data-i="${i}"><span class="kn">${i+1}번 코스</span><span class="nm">${c.nm}</span><span class="pr">${fmt(c.price)}</span><span class="ds">${c.time}초 · ${c.ds}</span>${best[i]!=null?`<span class="best">최고 기록 ${fmt(best[i])}</span>`:''}</button>`).join('');
+ document.querySelectorAll('.course').forEach(b=>b.onclick=()=>start(+b.dataset.i));
+}
+
+/* ---------- Sound ---------- */
+let ac=null;
+function tone(f,d=.06,type='square',vol=.05,slide=0){
+ if(!opt.snd||!ac)return;
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);
+}
+const sTick=()=>tone(880,.035,'square',.025),sMiss=()=>tone(160,.14,'sawtooth',.05),
+ sEat=()=>{tone(660,.08,'triangle',.08);setTimeout(()=>tone(990,.12,'triangle',.08),70)},
+ sLose=()=>tone(300,.3,'triangle',.06,120);
+
+/* ---------- Game ---------- */
+const belt=$('#belt'),ime=$('#ime'),card=$('#card');
+let G=null,beltOff=0,ignore=false;
+const PW=()=>belt.clientWidth<600?112:170;
+
+function pick(){
+ const c=G.c;let pool=DISHES.filter(d=>d.n>=c.min&&d.n<=c.max&&!G.recent.includes(d.ko));
+ if(pool.length<3)pool=DISHES.filter(d=>d.n>=c.min&&d.n<=c.max);
+ const d=pool[Math.floor(Math.random()*pool.length)];
+ G.recent.push(d.ko);if(G.recent.length>12)G.recent.shift();return d;
+}
+function spawn(x){
+ const d=pick(),ti=tierOf(d.n),el=document.createElement('div'),w=PW();
+ el.className='plate';el.style.width=w+'px';
+ el.innerHTML=sprite(d,TIERS[ti].c)+`<span class="tag"></span>`;
+ el.querySelector('.tag').textContent=d.ko;
+ el.style.transform=`translateX(${x}px)`;belt.appendChild(el);
+ G.plates.push({d,ti,x,el});
+ if(!G.cur)setActive();
+}
+function setActive(){
+ const p=G.plates[0];
+ if(!p){G.cur=null;renderWord();return}
+ if(G.cur&&G.cur.p===p)return;
+ const syls=[...p.d.ko].map(syl);
+ G.cur={p,syls,units:syls.flatMap(s=>s.units)};
+ G.typed=0;G.wrong=false;G.prev=0;G.dm=false;
+ G.plates.forEach(q=>q.el.classList.toggle('on',q===p));
+ if(opt.mode==='ime')clearIme();
+ renderWord();
+}
+function renderWord(){
+ const c=G&&G.cur;
+ if(!c){$('#ja').textContent='';$('#ko').textContent=' ';$('#typed').textContent='';$('#hint').innerHTML='';lightKey(null);return}
+ let n=G.typed,ko='',ty='',hint='';
+ for(const s of c.syls){
+  const L=s.units.length,cls=n>=L?'d':n>0?'c':'';
+  ko+=`<span class="${cls}">${s.ch===' '?'&nbsp;':esc(s.ch)}</span>`;
+  ty+=n>=L?s.ch:n>0?partial(s,n):'';
+  hint+='<span>'+s.units.map((u,i)=>`<b class="${i<n?'d':''}">${keyLabel(u)}</b>`).join('')+'</span>';
+  n=Math.max(0,n-L);
+ }
+ $('#ja').textContent=KIND[c.p.d.t]+' · '+fmt(TIERS[c.p.ti].v);$('#ko').innerHTML=ko;$('#typed').textContent=ty;
+ $('#hint').innerHTML=hint;
+ lightKey(c.units[G.typed]);
+}
+function pop(x,text,cls=''){
+ const e=document.createElement('div');e.className='pop '+cls;e.textContent=text;e.style.left=Math.max(4,x)+'px';
+ $('#stage').appendChild(e);setTimeout(()=>e.remove(),1000);
+}
+function eat(){
+ const p=G.cur.p,v=TIERS[p.ti].v;
+ G.plates.splice(G.plates.indexOf(p),1);
+ p.el.classList.add('eat');p.el.style.transform=`translateX(${p.x}px) translateY(-60px) scale(.6)`;
+ setTimeout(()=>p.el.remove(),400);
+ G.money+=v;G.eaten.push(p.ti);sEat();pop(p.x+10,'+'+fmt(v));
+ if(!G.dm){G.streak++;if(G.streak%3===0){G.t+=2;G.bonus+=2;pop(p.x+10,'+2초','t')}}else G.streak=0;
+ G.cur=null;setActive();hud();
+}
+function lose(p){
+ G.plates.shift();p.el.classList.add('drop');p.el.style.transform=`translateX(${p.x-40}px) translateY(80px) rotate(-25deg)`;
+ setTimeout(()=>p.el.remove(),500);G.lost++;G.streak=0;sLose();
+ G.cur=null;setActive();
+}
+function miss(){G.miss++;G.dm=true;sMiss();card.classList.remove('bad');void card.offsetWidth;card.classList.add('bad')}
+function hud(){
+ const c=G.c;$('#time').textContent=Math.max(0,G.t).toFixed(1);
+ const tb=$('#tb');tb.style.width=Math.min(100,G.t/c.time*100)+'%';tb.classList.toggle('low',G.t<10);
+ $('#money').textContent=`${fmt(G.money)} / ${fmt(c.price)}`;
+ $('#dishes').innerHTML=G.eaten.map(t=>`<i style="background:${TIERS[t].c}"></i>`).join('');
+}
+function frame(now){
+ if(!G||!G.run)return;
+ const dt=Math.min(.05,(now-G.last)/1000);G.last=now;G.t-=dt;
+ const W=belt.clientWidth,pw=PW(),sp=(W+pw)/G.c.travel;
+ for(const p of G.plates){p.x-=sp*dt;p.el.style.transform=`translateX(${p.x}px)`}
+ beltOff=(beltOff+sp*dt)%64;belt.style.backgroundPositionX=-beltOff+'px';
+ const f=G.plates[0];if(f&&f.x<-pw)lose(f);
+ const l=G.plates[G.plates.length-1];if(!l||l.x<W-sp*G.c.gap)spawn(W);
+ hud();
+ if(G.t<=0)return finish();
+ requestAnimationFrame(frame);
+}
+function start(i){
+ if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(ac&&ac.state==='suspended')ac.resume();
+ belt.innerHTML='';
+ G={ci:i,c:COURSES[i],t:COURSES[i].time,money:0,keys:0,miss:0,lost:0,streak:0,bonus:0,eaten:[],plates:[],recent:[],cur:null,typed:0,run:false,t0:0};
+ hud();
+ spawn(belt.clientWidth*0.42);
+ $('#titleP').hidden=true;$('#resP').hidden=true;
+ const cd=$('#cd');cd.hidden=false;let n=0;const seq=['준비','3','2','1','시작!'];
+ const step=()=>{
+  if(!G)return;
+  if(n<seq.length){cd.textContent=seq[n++];tone(n===seq.length?1046:523,.12,'triangle',.07);setTimeout(step,n===1?700:550);return}
+  cd.hidden=true;$('#ov').hidden=true;G.run=true;G.last=performance.now();G.t0=G.last;
+  if(opt.mode==='ime'){ime.value='';ime.focus()}else ime.blur();
+  requestAnimationFrame(frame);
+ };
+ step();
+}
+function finish(quit){
+ if(!G)return;G.run=false;
+ const g=G,c=g.c,secs=Math.max(1,(performance.now()-g.t0)/1000);
+ lightKey(null);
+ if(quit){G=null;belt.innerHTML='';showTitle();return}
+ const kps=g.keys/secs,acc=g.keys+g.miss?g.keys/(g.keys+g.miss)*100:0,diff=g.money-c.price;
+ if(best[g.ci]==null||g.money>best[g.ci]){best[g.ci]=g.money;store.set('hansang-best',best)}
+ const rank=kps<1?'견습생':kps<2?'단골손님':kps<3?'미식가':kps<4.5?'먹방 스타':'전설의 대식가';
+ const cnt=TIERS.map((_,i)=>g.eaten.filter(t=>t===i).length),mx=Math.max(1,...cnt,g.lost);
+ $('#resP').innerHTML=`<h1>${diff>=0?'잘 먹었습니다!':'아쉬워요…'}</h1>
+ <p class="verdict ${diff>=0?'win':'lose'}">${diff>=0?`${fmt(diff)} 이득!`:`${fmt(-diff)} 손해…`}</p>
+ <p class="rank">${esc(c.nm)} 코스 · 먹은 금액 ${fmt(g.money)} / 코스 가격 ${fmt(c.price)} · 칭호: ${rank}</p>
+ <div class="grid">
+  <div><span>바르게 친 키</span><b>${g.keys}</b></div>
+  <div><span>초당 키 수</span><b>${kps.toFixed(2)}</b></div>
+  <div><span>오타</span><b>${g.miss}</b></div>
+  <div><span>정확도</span><b>${acc.toFixed(1)}%</b></div>
+  <div><span>먹은 접시</span><b>${g.eaten.length}</b></div>
+  <div><span>보너스 시간</span><b>+${g.bonus}초</b></div>
+ </div>
+ <div class="bars">${TIERS.map((t,i)=>`<div class="bar"><span>${t.nm}</span><i style="width:${cnt[i]/mx*100}%;background:${t.c}"></i><b>${cnt[i]}</b></div>`).join('')}
+ <div class="bar"><span>놓친 접시</span><i style="width:${g.lost/mx*100}%;background:#8a8d8f"></i><b>${g.lost}</b></div></div>
+ <div class="acts"><button class="btn" type="button" id="again">다시 하기 (Enter)</button><button class="btn alt" type="button" id="back">코스 선택 (Esc)</button></div>`;
+ $('#ov').hidden=false;$('#titleP').hidden=true;$('#resP').hidden=false;
+ $('#again').onclick=()=>start(g.ci);$('#back').onclick=showTitle;
+ G={ci:g.ci,run:false,done:true};ime.blur();
+}
+function showTitle(){
+ G=null;belt.innerHTML='';renderCourses();applyOpt();
+ $('#ov').hidden=false;$('#titleP').hidden=false;$('#resP').hidden=true;$('#cd').hidden=true;
+ $('#ja').textContent='';$('#ko').textContent='한상 타자';$('#typed').textContent='';$('#hint').innerHTML='';
+}
+$('#quit').onclick=()=>{if(G&&G.run)finish(true)};
+
+/* ---------- Input: built-in 2-beolsik ---------- */
+document.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){if(G&&G.run)finish(true);else if(G&&G.done)showTitle();return}
+ if(!G||!G.run){
+  if(G&&G.done&&e.code==='Enter'){e.preventDefault();start(G.ci);return}
+  if(!G&&!$('#titleP').hidden){const m=/^(Digit|Numpad)([123])$/.exec(e.code);if(m){e.preventDefault();start(+m[2]-1)}}
+  return;
+ }
+ if(opt.mode!=='kb'||e.ctrlKey||e.metaKey||e.altKey)return;
+ let j=null;
+ if(e.code==='Space')j=' ';
+ else if(/^Key[A-Z]$/.test(e.code)){const lo=e.code[3].toLowerCase(),up=e.code[3];j=e.shiftKey&&REV[up]?REV[up]:REV[lo]}
+ if(!j)return;
+ e.preventDefault();
+ if(!G.cur)return;
+ if(j===G.cur.units[G.typed]){G.typed++;G.keys++;sTick();if(G.typed===G.cur.units.length)eat();else renderWord()}
+ else miss();
+});
+
+/* ---------- Input: user's own IME ---------- */
+function clearIme(){
+ ignore=true;const f=document.activeElement===ime;
+ if(f)ime.blur();ime.value='';ime.classList.remove('bad');
+ requestAnimationFrame(()=>{ime.value='';ignore=false;if(G&&G.run&&opt.mode==='ime')ime.focus()});
+}
+ime.addEventListener('input',()=>{
+ if(ignore||!G||!G.run||!G.cur)return;
+ const u=units(ime.value),T=G.cur.units;
+ let k=0;while(k<u.length&&k<T.length&&u[k]===T[k])k++;
+ const ok=k===u.length;
+ if(ok){
+  if(u.length>G.typed){G.keys+=u.length-G.typed;sTick()}
+  G.typed=u.length;G.wrong=false;ime.classList.remove('bad');
+  if(u.length===T.length){eat();return}
+ }else{
+  if(!G.wrong||u.length>G.prev)miss();
+  G.wrong=true;G.typed=k;ime.classList.add('bad');
+ }
+ G.prev=u.length;renderWord();
+});
+$('#stage').addEventListener('click',()=>{if(G&&G.run&&opt.mode==='ime')ime.focus()});
+
+showTitle();
+}
+</script>
+</body>
+</html>
